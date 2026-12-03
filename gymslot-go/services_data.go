@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"time"
 )
 
@@ -8,7 +9,9 @@ import (
 // Padanan memberService.gs: duplikat check per gym, soft delete via status Inactive.
 
 func (h *Handler) handleMembersList(req *apiRequest) (map[string]interface{}, string, *APIError) {
-	rows, err := h.queryRows(`SELECT member_id, user_id, full_name, email, phone, join_date, membership_status, created_at, updated_at
+	rows, err := h.queryRows(`SELECT member_id, user_id, full_name, email, phone,
+		COALESCE(DATE_FORMAT(join_date, '%Y-%m-%d'), '') AS join_date,
+		membership_status, created_at, updated_at
 		FROM ` + h.gymDB + `.members ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, "", apiErr(CodeInternal, "Gagal membaca anggota")
@@ -46,6 +49,7 @@ func (h *Handler) handleMembersCreate(req *apiRequest) (map[string]interface{}, 
 	}
 	h.audit(gymIDFromReq(p), uid, "members.create", "member", memberID, map[string]interface{}{"full_name": fullName})
 	row, _ := h.queryRow(`SELECT * FROM `+h.gymDB+`.members WHERE member_id = ?`, memberID)
+	row["join_date"] = dateOnly(row["join_date"])
 	return row, "Anggota ditambahkan", nil
 }
 
@@ -73,6 +77,7 @@ func (h *Handler) handleMembersUpdate(req *apiRequest) (map[string]interface{}, 
 	}
 	h.audit(gymIDFromReq(p), uid, "members.update", "member", memberID, nil)
 	out, _ := h.queryRow(`SELECT * FROM `+h.gymDB+`.members WHERE member_id = ?`, memberID)
+	out["join_date"] = dateOnly(out["join_date"])
 	return out, "Anggota diperbarui", nil
 }
 
@@ -177,7 +182,10 @@ func (h *Handler) handleFacilitiesDeactivate(req *apiRequest) (map[string]interf
 // Padanan scheduleService.gs: cek konflik overlap pada fasilitas yang sama.
 
 func (h *Handler) handleSchedulesList(req *apiRequest) (map[string]interface{}, string, *APIError) {
-	q := `SELECT s.*, f.facility_name, (s.capacity - COALESCE(b.n,0)) AS remaining
+	q := `SELECT s.schedule_id, s.facility_id,
+		DATE_FORMAT(s.schedule_date, '%Y-%m-%d') AS schedule_date,
+		s.start_time, s.end_time, s.capacity, s.status, s.created_at, s.updated_at,
+		f.facility_name, (s.capacity - COALESCE(b.n,0)) AS remaining
 		FROM ` + h.gymDB + `.schedules s
 		JOIN ` + h.gymDB + `.facilities f ON f.facility_id = s.facility_id
 		LEFT JOIN (SELECT schedule_id, COUNT(*) n FROM ` + h.gymDB + `.bookings
@@ -239,6 +247,7 @@ func (h *Handler) handleSchedulesCreate(req *apiRequest) (map[string]interface{}
 	}
 	h.audit(gymIDFromReq(p), uid, "schedules.create", "schedule", id, nil)
 	row, _ := h.queryRow(`SELECT * FROM `+h.gymDB+`.schedules WHERE schedule_id = ?`, id)
+	row["schedule_date"] = sDate
 	return row, "Jadwal dibuat", nil
 }
 
@@ -262,7 +271,7 @@ func (h *Handler) handleSchedulesUpdate(req *apiRequest) (map[string]interface{}
 		if endT <= startT {
 			return nil, "", validation("end_time harus setelah start_time")
 		}
-		sDate, _ := sched["schedule_date"].(string)
+		sDate := dateOnly(sched["schedule_date"])
 		facID, _ := sched["facility_id"].(string)
 		conflict, err := h.queryRow(`SELECT schedule_id FROM `+h.gymDB+`.schedules
 			WHERE facility_id = ? AND schedule_date = ? AND schedule_id != ? AND status != 'Inactive'
@@ -283,6 +292,7 @@ func (h *Handler) handleSchedulesUpdate(req *apiRequest) (map[string]interface{}
 	}
 	h.audit(gymIDFromReq(p), uid, "schedules.update", "schedule", id, nil)
 	out, _ := h.queryRow(`SELECT * FROM `+h.gymDB+`.schedules WHERE schedule_id = ?`, id)
+	out["schedule_date"] = dateOnly(out["schedule_date"])
 	return out, "Jadwal diperbarui", nil
 }
 
@@ -359,5 +369,5 @@ func buildUpdate(p map[string]interface{}, allowed []string, maxLen int) (string
 			}
 		}
 	}
-	return setClause, vals
+	return strings.TrimSuffix(setClause, ", "), vals
 }

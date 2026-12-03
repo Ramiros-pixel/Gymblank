@@ -32,6 +32,19 @@ class Facility {
     );
   }
 
+  Facility copyWith({String? status}) {
+    return Facility(
+      facilityId: facilityId,
+      gymId: gymId,
+      facilityName: facilityName,
+      description: description,
+      capacity: capacity,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'facility_id': facilityId,

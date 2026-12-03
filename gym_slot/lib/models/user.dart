@@ -20,15 +20,17 @@ class User {
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
+    // Go: name/picture (tanpa account_status). Apps Script: full_name/photo_url/
+    // account_status. Terima keduanya supaya satu klien jalan di dua backend.
     return User(
-      userId: json['user_id'] as String,
-      googleSub: json['google_sub'] as String,
-      email: json['email'] as String,
-      fullName: json['full_name'] as String,
-      photoUrl: json['photo_url'] as String?,
-      accountStatus: json['account_status'] as String,
-      createdAt: json['created_at'] as String,
-      updatedAt: json['updated_at'] as String,
+      userId: json['user_id'] as String? ?? '',
+      googleSub: json['google_sub'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      fullName: (json['full_name'] ?? json['name'] ?? '') as String,
+      photoUrl: (json['photo_url'] ?? json['picture']) as String?,
+      accountStatus: (json['account_status'] ?? 'Active') as String,
+      createdAt: json['created_at'] as String? ?? '',
+      updatedAt: json['updated_at'] as String? ?? '',
     );
   }
 

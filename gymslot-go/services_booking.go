@@ -9,7 +9,8 @@ import (
 // → duplikat check → LOCK → re-check duplikat+kapasitas DI DALAM lock → insert Confirmed.
 
 func (h *Handler) handleBookingsList(req *apiRequest) (map[string]interface{}, string, *APIError) {
-	q := `SELECT b.*, m.full_name, s.schedule_date, s.start_time, s.end_time, f.facility_name
+	q := `SELECT b.*, m.full_name, DATE_FORMAT(s.schedule_date, '%Y-%m-%d') AS schedule_date,
+		s.start_time, s.end_time, f.facility_name
 		FROM ` + h.gymDB + `.bookings b
 		JOIN ` + h.gymDB + `.members m ON m.member_id = b.member_id
 		JOIN ` + h.gymDB + `.schedules s ON s.schedule_id = b.schedule_id
@@ -38,7 +39,8 @@ func (h *Handler) handleBookingsMy(req *apiRequest) (map[string]interface{}, str
 	if err != nil {
 		return map[string]interface{}{"bookings": []map[string]interface{}{}, "count": 0}, "", nil
 	}
-	rows, err := h.queryRows(`SELECT b.*, s.schedule_date, s.start_time, s.end_time, f.facility_name
+	rows, err := h.queryRows(`SELECT b.*, DATE_FORMAT(s.schedule_date, '%Y-%m-%d') AS schedule_date,
+		s.start_time, s.end_time, f.facility_name
 		FROM `+h.gymDB+`.bookings b
 		JOIN `+h.gymDB+`.schedules s ON s.schedule_id = b.schedule_id
 		JOIN `+h.gymDB+`.facilities f ON f.facility_id = s.facility_id

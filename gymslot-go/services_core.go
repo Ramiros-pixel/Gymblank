@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // jsonMarshal helper (dipakai audit).
@@ -116,9 +117,11 @@ func (h *Handler) handleGymsCreate(req *apiRequest) (map[string]interface{}, str
 	}
 	now := NowUTC()
 	gymID := fmtID("gym")
-	dbName := "gymslot_gym_" + newUUID()
+	// Nama DB harus lolos validDBName (hanya [a-z0-9_]); UUID berstrip dibuang.
+	dbName := "gymslot_gym_" + strings.ReplaceAll(newUUID(), "-", "")
 	// Provisioning DB per-gym (padanan buat spreadsheet, idempotent per gym baru).
 	if err := ensureGymDB(h.db, dbName); err != nil {
+		LogInfo("ensureGymDB %s gagal: %v", dbName, err)
 		return nil, "", apiErr(CodeInternal, "Gagal menyiapkan database gym")
 	}
 	_, err := h.db.Exec(`INSERT INTO `+h.cfg.ControlDB+`.gyms
@@ -131,17 +134,25 @@ func (h *Handler) handleGymsCreate(req *apiRequest) (map[string]interface{}, str
 		_ = dropGymDB(h.db, dbName)
 		return nil, "", apiErr(CodeInternal, "Gagal membuat gym")
 	}
-	// Owner otomatis jadi member role owner.
-	_, _ = h.db.Exec(`INSERT INTO `+h.cfg.ControlDB+`.memberships
-		(membership_id, user_id, gym_id, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-		fmtID("mem"), uid, gymID, "owner", "Active", now, now)
+	// Owner otomatis jadi member role owner. Gagal di sini = gym tak terpakai,
+	// jadi rollback (drop DB + hapus baris gym) dan laporkan error.
+	if _, err := h.db.Exec(`INSERT INTO `+h.cfg.ControlDB+`.memberships
+		(membership_id, user_id, gym_id, role, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)`,
+		fmtID("mem"), uid, gymID, "owner", "Active", now, now); err != nil {
+		LogInfo("membership owner %s gagal: %v", gymID, err)
+		_, _ = h.db.Exec(`DELETE FROM `+h.cfg.ControlDB+`.gyms WHERE gym_id = ?`, gymID)
+		_ = dropGymDB(h.db, dbName)
+		return nil, "", apiErr(CodeInternal, "Gagal membuat keanggotaan owner")
+	}
 	// Default settings per-gym.
-	_, _ = h.db.Exec(`INSERT INTO `+dbName+`.settings (skey, svalue, updated_at) VALUES
+	if _, err := h.db.Exec(`INSERT INTO `+dbName+`.settings (skey, svalue, updated_at) VALUES
 		(?,?,?),(?,?,?),(?,?,?),(?,?,?)`,
 		"timezone", strOrDefault(str(p, "timezone", 64), "Asia/Jakarta"), now,
 		"attendance_device_mode", "gym_camera", now,
 		"attendance_booking_policy", "booking_required", now,
-		"manual_attendance_enabled", "false", now)
+		"manual_attendance_enabled", "false", now); err != nil {
+		LogInfo("settings default %s gagal: %v", gymID, err)
+	}
 	h.audit(gymID, uid, "gyms.create", "gym", gymID, map[string]interface{}{"name": name})
 	gym, _ := h.gymByID(gymID)
 	return gym, "Gym berhasil dibuat", nil

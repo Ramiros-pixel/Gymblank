@@ -1,0 +1,21 @@
+[Unit]
+Description=GymSlot backend (Go) - production
+Documentation=file:///srv/Gymblank/documentation_go.md
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/Gymblank/gymslot-go-env/prod
+EnvironmentFile=/srv/Gymblank/gymslot-go-env/prod/env
+ExecStart=/srv/Gymblank/gymslot-go-env/prod/gymslot-prod
+Restart=always
+RestartSec=3
+# Aplikasi hanya bind loopback (8091) dan diakses lewat Tailscale funnel.
+# Berjalan sebagai root karena koneksi MySQL memakai auth_socket root
+# (tanpa kredensial di file env yang ikut ter-commit).
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

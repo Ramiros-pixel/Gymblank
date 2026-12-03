@@ -1,3 +1,6 @@
+/// Satu slot jadwal gym.
+/// Backend Go mengembalikan `facility_name` dan `remaining` (sisa kapasitas)
+/// dari JOIN; Apps Script tidak — jadi keduanya opsional.
 class Schedule {
   final String scheduleId;
   final String facilityId;
@@ -9,6 +12,8 @@ class Schedule {
   final String? status;
   final String? createdAt;
   final String? updatedAt;
+  final String? facilityName;
+  final int? remaining;
 
   Schedule({
     required this.scheduleId,
@@ -21,12 +26,14 @@ class Schedule {
     this.status,
     this.createdAt,
     this.updatedAt,
+    this.facilityName,
+    this.remaining,
   });
 
   factory Schedule.fromJson(Map<String, dynamic> json) {
     return Schedule(
-      scheduleId: json['schedule_id'] as String,
-      facilityId: json['facility_id'] as String,
+      scheduleId: json['schedule_id'] as String? ?? '',
+      facilityId: json['facility_id'] as String? ?? '',
       gymId: json['gym_id'] as String?,
       scheduleDate: json['schedule_date'] as String? ?? '',
       startTime: json['start_time'] as String? ?? '',
@@ -35,6 +42,25 @@ class Schedule {
       status: json['status'] as String?,
       createdAt: json['created_at'] as String?,
       updatedAt: json['updated_at'] as String?,
+      facilityName: json['facility_name'] as String?,
+      remaining: (json['remaining'] as num?)?.toInt(),
+    );
+  }
+
+  Schedule copyWith({String? status}) {
+    return Schedule(
+      scheduleId: scheduleId,
+      facilityId: facilityId,
+      gymId: gymId,
+      scheduleDate: scheduleDate,
+      startTime: startTime,
+      endTime: endTime,
+      capacity: capacity,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      facilityName: facilityName,
+      remaining: remaining,
     );
   }
 
@@ -50,6 +76,16 @@ class Schedule {
       'status': status,
       'created_at': createdAt,
       'updated_at': updatedAt,
+      'facility_name': facilityName,
+      'remaining': remaining,
     };
   }
+
+  bool get isActive => status == null || status == 'Active';
+
+  /// Sisa slot; kalau backend tidak mengirim `remaining`, anggap masih ada
+  /// (validasi sebenarnya tetap di server saat booking dibuat).
+  int get remainingOrCapacity => remaining ?? capacity;
+
+  bool get isFull => remainingOrCapacity <= 0;
 }

@@ -10,6 +10,16 @@ class ManagementProvider extends ChangeNotifier {
 
   ManagementProvider(this._apiClient);
 
+  /// Ambil objek hasil dari `data` — mendukung bentuk langsung (Go) maupun
+  /// dibungkus nama kunci (Apps Script), mis. {member: {...}}.
+  Map<String, dynamic>? _obj(Map<String, dynamic> response, String key) {
+    final data = response['data'];
+    if (data is! Map) return null;
+    final nested = data[key];
+    if (nested is Map) return Map<String, dynamic>.from(nested);
+    return Map<String, dynamic>.from(data);
+  }
+
   // ---------- Members ----------
 
   List<Member> _members = [];
@@ -48,7 +58,9 @@ class ManagementProvider extends ChangeNotifier {
         'phone': phone,
       });
       if (response['success'] == true) {
-        final member = Member.fromJson(response['data']['member']);
+        final obj = _obj(response, 'member');
+        if (obj == null) return null;
+        final member = Member.fromJson(obj);
         _members.add(member);
         notifyListeners();
         return member;
@@ -78,7 +90,9 @@ class ManagementProvider extends ChangeNotifier {
         'membership_status': ?membershipStatus,
       });
       if (response['success'] == true) {
-        final member = Member.fromJson(response['data']['member']);
+        final obj = _obj(response, 'member');
+        if (obj == null) return null;
+        final member = Member.fromJson(obj);
         final idx = _members.indexWhere((m) => m.memberId == memberId);
         if (idx >= 0) _members[idx] = member;
         notifyListeners();
@@ -101,7 +115,7 @@ class ManagementProvider extends ChangeNotifier {
       if (response['success'] == true) {
         final idx = _members.indexWhere((m) => m.memberId == memberId);
         if (idx >= 0) {
-          _members[idx] = Member.fromJson(response['data']['member']);
+          _members[idx] = _members[idx].copyWith(membershipStatus: 'Inactive');
         }
         notifyListeners();
       }
@@ -147,7 +161,9 @@ class ManagementProvider extends ChangeNotifier {
         'capacity': capacity,
       });
       if (response['success'] == true) {
-        final facility = Facility.fromJson(response['data']['facility']);
+        final obj = _obj(response, 'facility');
+        if (obj == null) return null;
+        final facility = Facility.fromJson(obj);
         _facilities.add(facility);
         notifyListeners();
         return facility;
@@ -177,7 +193,9 @@ class ManagementProvider extends ChangeNotifier {
         'status': ?status,
       });
       if (response['success'] == true) {
-        final facility = Facility.fromJson(response['data']['facility']);
+        final obj = _obj(response, 'facility');
+        if (obj == null) return null;
+        final facility = Facility.fromJson(obj);
         final idx = _facilities.indexWhere((f) => f.facilityId == facilityId);
         if (idx >= 0) _facilities[idx] = facility;
         notifyListeners();
@@ -200,7 +218,7 @@ class ManagementProvider extends ChangeNotifier {
       if (response['success'] == true) {
         final idx = _facilities.indexWhere((f) => f.facilityId == facilityId);
         if (idx >= 0) {
-          _facilities[idx] = Facility.fromJson(response['data']['facility']);
+          _facilities[idx] = _facilities[idx].copyWith(status: 'Inactive');
         }
         notifyListeners();
       }
@@ -250,7 +268,9 @@ class ManagementProvider extends ChangeNotifier {
         'capacity': capacity,
       });
       if (response['success'] == true) {
-        final schedule = Schedule.fromJson(response['data']['schedule']);
+        final obj = _obj(response, 'schedule');
+        if (obj == null) return null;
+        final schedule = Schedule.fromJson(obj);
         _schedules.add(schedule);
         notifyListeners();
         return schedule;
@@ -282,7 +302,9 @@ class ManagementProvider extends ChangeNotifier {
         'status': ?status,
       });
       if (response['success'] == true) {
-        final schedule = Schedule.fromJson(response['data']['schedule']);
+        final obj = _obj(response, 'schedule');
+        if (obj == null) return null;
+        final schedule = Schedule.fromJson(obj);
         final idx = _schedules.indexWhere((s) => s.scheduleId == scheduleId);
         if (idx >= 0) _schedules[idx] = schedule;
         notifyListeners();
@@ -305,7 +327,7 @@ class ManagementProvider extends ChangeNotifier {
       if (response['success'] == true) {
         final idx = _schedules.indexWhere((s) => s.scheduleId == scheduleId);
         if (idx >= 0) {
-          _schedules[idx] = Schedule.fromJson(response['data']['schedule']);
+          _schedules[idx] = _schedules[idx].copyWith(status: 'Inactive');
         }
         notifyListeners();
       }
