@@ -10,9 +10,9 @@ var GoogleIntegrationService = (function () {
    * @param {Object} body - request body dengan payload { owner_user_id }.
    * @returns {Object} { authorizationUrl, state }
    */
-  function startConnect(body) {
+  function startConnect(body, authenticatedUserId) {
     var payload = body.payload || {};
-    var ownerUserId = payload.owner_user_id;
+    var ownerUserId = authenticatedUserId;
     if (!ownerUserId) {
       throw Error('VALIDATION_ERROR', 'owner_user_id wajib diisi');
     }
@@ -48,6 +48,13 @@ var GoogleIntegrationService = (function () {
     if (!storedOwnerId) {
       throw Error('VALIDATION_ERROR', 'State tidak valid atau kedaluwarsa');
     }
+    var createdAt = Number(PropertiesService.getScriptProperties()
+      .getProperty('oauth.state.' + state + '.ts') || 0);
+    if (!createdAt || Date.now() - createdAt > 10 * 60 * 1000) {
+      PropertiesService.getScriptProperties().deleteProperty('oauth.state.' + state);
+      PropertiesService.getScriptProperties().deleteProperty('oauth.state.' + state + '.ts');
+      throw Error('VALIDATION_ERROR', 'State OAuth kedaluwarsa. Mulai koneksi lagi.');
+    }
 
     // Hapus state setelah digunakan
     PropertiesService.getScriptProperties()
@@ -56,12 +63,13 @@ var GoogleIntegrationService = (function () {
       .deleteProperty('oauth.state.' + state + '.ts');
 
     // Tukar code dengan token
-    var tokenResult = GoogleDriveService.handleCallback(code);
+    var tokenResult = GoogleDriveService.handleCallback(code, storedOwnerId);
 
     // Simpan integrasi ke Control Spreadsheet
     ControlRepository.insertRow('Integrations', {
       integration_id: Uuid.v4(),
-      gym_id: payload.gym_id || '',
+      gym_id: '',
+      owner_user_id: storedOwnerId,
       provider: 'google_drive',
       status: 'Connected',
       token_ref_expires_at: new Date(tokenResult.expiresAt).toISOString(),
@@ -81,8 +89,8 @@ var GoogleIntegrationService = (function () {
    * Cek status koneksi Google Drive/Sheets.
    * @returns {Object} { connected, status, lastError }
    */
-  function getConnectionStatus() {
-    return GoogleDriveService.getConnectionStatus();
+  function getConnectionStatus(ownerUserId) {
+    return GoogleDriveService.getConnectionStatus(ownerUserId);
   }
 
   /**
@@ -90,16 +98,16 @@ var GoogleIntegrationService = (function () {
    * @param {Object} body - request body dengan payload { gym_id, owner_user_id }.
    * @returns {Object} { spreadsheetId, spreadsheetUrl }
    */
-  function createGymSpreadsheet(body) {
+  function createGymSpreadsheet(body, authenticatedUserId) {
     var payload = body.payload || {};
     var gymId = payload.gym_id;
-    var ownerUserId = payload.owner_user_id;
+    var ownerUserId = authenticatedUserId;
 
     if (!gymId || !ownerUserId) {
       throw Error('VALIDATION_ERROR', 'gym_id dan owner_user_id wajib diisi');
     }
 
-    var accessToken = Settings.getOAuthAccessToken();
+    var accessToken = GoogleDriveService.getAccessToken(ownerUserId);
     if (!accessToken) {
       throw Error('GOOGLE_DISCONNECTED', 'Owner belum mengizinkan akses Google Drive');
     }
@@ -118,8 +126,8 @@ var GoogleIntegrationService = (function () {
   /**
    * Putuskan koneksi Google Drive/Sheets.
    */
-  function disconnect() {
-    GoogleDriveService.disconnect();
+  function disconnect(ownerUserId) {
+    GoogleDriveService.disconnect(ownerUserId);
     return { disconnected: true };
   }
 

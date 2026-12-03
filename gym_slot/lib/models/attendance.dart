@@ -7,6 +7,10 @@ class Attendance {
   final String? deviceId;
   final String? createdBy;
   final String? createdAt;
+  final String? facilityName;
+  final String? scheduleDate;
+  final String? startTime;
+  final String? endTime;
 
   Attendance({
     required this.attendanceId,
@@ -17,6 +21,10 @@ class Attendance {
     this.deviceId,
     this.createdBy,
     this.createdAt,
+    this.facilityName,
+    this.scheduleDate,
+    this.startTime,
+    this.endTime,
   });
 
   factory Attendance.fromJson(Map<String, dynamic> json) {
@@ -29,6 +37,10 @@ class Attendance {
       deviceId: json['device_id'] as String?,
       createdBy: json['created_by'] as String?,
       createdAt: json['created_at'] as String?,
+      facilityName: json['facility_name'] as String?,
+      scheduleDate: json['schedule_date'] as String?,
+      startTime: json['start_time'] as String?,
+      endTime: json['end_time'] as String?,
     );
   }
 }

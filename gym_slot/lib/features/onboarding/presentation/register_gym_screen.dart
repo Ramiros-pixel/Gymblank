@@ -4,6 +4,7 @@ import 'package:gym_slot/providers/auth_provider.dart';
 import 'package:gym_slot/providers/gym_provider.dart';
 import 'package:gym_slot/providers/integration_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Layar pendaftaran gym baru (Phase 2).
 /// Hanya dapat diakses oleh user dengan role owner.
@@ -122,10 +123,7 @@ class _RegisterGymScreenState extends State<RegisterGymScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              'Data Gym',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
+            Text('Data Gym', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             Text(
               'Isi data gym Anda. Anda akan menjadi Owner gym ini.',
@@ -138,8 +136,9 @@ class _RegisterGymScreenState extends State<RegisterGymScreen> {
                 labelText: 'Nama Gym',
                 hintText: 'Contoh: Fitness Center Jakarta',
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Nama gym wajib diisi' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Nama gym wajib diisi'
+                  : null,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -183,8 +182,11 @@ class _RegisterGymScreenState extends State<RegisterGymScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        size: 18, color: AppColors.red),
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: AppColors.red,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -206,8 +208,11 @@ class _RegisterGymScreenState extends State<RegisterGymScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.check_circle,
-                        size: 18, color: AppColors.white),
+                    const Icon(
+                      Icons.check_circle,
+                      size: 18,
+                      color: AppColors.white,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -224,7 +229,8 @@ class _RegisterGymScreenState extends State<RegisterGymScreen> {
               onPressed: _isLoading ? null : _submit,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _isLoading
-                    ? AppColors.redDark // red-dark pressed
+                    ? AppColors
+                          .redDark // red-dark pressed
                     : AppColors.red,
                 foregroundColor: AppColors.white,
                 disabledBackgroundColor: AppColors.redDark,
@@ -240,8 +246,9 @@ class _RegisterGymScreenState extends State<RegisterGymScreen> {
                       width: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(AppColors.white),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.white,
+                        ),
                       ),
                     )
                   : const Text('Daftar Gym'),
@@ -300,6 +307,18 @@ class _GoogleDriveConnectScreenState extends State<GoogleDriveConnectScreen> {
       _error = integration.error;
       _status = integration.connectionStatus;
     });
+    if (_authUrl != null) {
+      final opened = await launchUrl(
+        Uri.parse(_authUrl!),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        setState(
+          () => _error =
+              'Browser tidak dapat dibuka. Coba salin tautan otorisasi.',
+        );
+      }
+    }
   }
 
   Future<void> _createSpreadsheet() async {
@@ -343,15 +362,14 @@ class _GoogleDriveConnectScreenState extends State<GoogleDriveConnectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                  'Koneksi Google Drive',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
+                    'Koneksi Google Drive',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                   const SizedBox(height: 8),
                   Text(
-                    'Izinkan GymSlot mengakses Google Drive Anda untuk membuat spreadsheet booking gym.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.gray500,
-                        ),
+                    'Spreadsheet dibuat di Drive Anda. Akun yang menjalankan backend GymSlot mendapat akses editor agar jadwal, booking, dan check-in dapat tersimpan otomatis.',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: AppColors.gray500),
                   ),
                   const SizedBox(height: 24),
 
@@ -399,36 +417,14 @@ class _GoogleDriveConnectScreenState extends State<GoogleDriveConnectScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (_authUrl != null) ...[
-                      Text(
-                        'Buka URL berikut di browser:',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      const Text(
+                        'Selesaikan izin di browser, lalu kembali ke sini dan perbarui status.',
                       ),
-                      const SizedBox(height: 8),
-                      SelectableText(
-                        _authUrl!,
-                        style: const TextStyle(fontSize: 12, color: AppColors.black),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Setelah memberikan izin, salin kode autorisasi yang muncul dan masukkan di bawah.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        decoration: const InputDecoration(
-                          labelText: 'Kode Autorisasi',
-                          border: OutlineInputBorder(),
-                        ),
-                        onSubmitted: (_) => _submitAuthCode(),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: _submitAuthCode,
-                          child: const Text('Simpan Kode Autorisasi'),
-                        ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _loadStatus,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Perbarui status'),
                       ),
                     ],
                   ] else ...[
@@ -471,16 +467,6 @@ class _GoogleDriveConnectScreenState extends State<GoogleDriveConnectScreen> {
                 ],
               ),
             ),
-    );
-  }
-
-  void _submitAuthCode() {
-    // TODO: Implement auth code input with state handling
-    // Untuk MVP, flow callback otomatis via doGet
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Gunakan tombol "Mulai Autorisasi" dan ikuti alur browser.'),
-      ),
     );
   }
 }

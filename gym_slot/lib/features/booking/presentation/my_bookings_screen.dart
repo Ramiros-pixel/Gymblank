@@ -3,6 +3,7 @@ import 'package:gym_slot/core/theme/app_colors.dart';
 import 'package:gym_slot/core/theme/app_spacing.dart';
 import 'package:gym_slot/core/utils/formatting.dart';
 import 'package:gym_slot/models/booking.dart';
+import 'package:gym_slot/models/attendance.dart';
 import 'package:gym_slot/models/gym.dart';
 import 'package:gym_slot/providers/booking_provider.dart';
 import 'package:gym_slot/shared/widgets/app_button.dart';
@@ -31,8 +32,13 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  Future<void> _load() =>
-      context.read<BookingProvider>().loadMyBookings(widget.gym.gymId);
+  Future<void> _load() async {
+    final provider = context.read<BookingProvider>();
+    await Future.wait([
+      provider.loadMyBookings(widget.gym.gymId),
+      provider.loadMyAttendance(widget.gym.gymId),
+    ]);
+  }
 
   Future<void> _cancel(Booking booking) async {
     final confirmed = await showDialog<bool>(
@@ -71,7 +77,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     if (ok) {
       showSuccessSnack(context, 'Booking dibatalkan');
     } else {
-      showErrorSnack(context, provider.lastError ?? 'Gagal membatalkan booking');
+      showErrorSnack(
+        context,
+        provider.lastError ?? 'Gagal membatalkan booking',
+      );
     }
   }
 
@@ -148,6 +157,16 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 ),
               ],
             ],
+            if (provider.attendance.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              _sectionTitle('CHECK-IN SAYA'),
+              ...provider.attendance.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: _AttendanceCard(attendance: item),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -171,12 +190,58 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   }
 }
 
+class _AttendanceCard extends StatelessWidget {
+  final Attendance attendance;
+  const _AttendanceCard({required this.attendance});
+
+  @override
+  Widget build(BuildContext context) {
+    final date = parseDateOnly(attendance.scheduleDate ?? attendance.checkInAt);
+    final checkIn = DateTime.tryParse(attendance.checkInAt ?? '')?.toLocal();
+    return AppCard(
+      child: Row(
+        children: [
+          const Icon(Icons.verified, color: AppColors.red),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  attendance.facilityName?.isNotEmpty == true
+                      ? attendance.facilityName!
+                      : 'Check-in berhasil',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (date != null) Text(formatLongDate(date)),
+                if (attendance.startTime?.isNotEmpty == true)
+                  Text(
+                    formatTimeRange(attendance.startTime, attendance.endTime),
+                  ),
+                if (checkIn != null)
+                  Text(
+                    'Masuk ${TimeOfDay.fromDateTime(checkIn).format(context)}',
+                    style: TextStyle(color: AppColors.gray500, fontSize: 12),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BookingCard extends StatelessWidget {
   final Booking booking;
   final bool busy;
   final VoidCallback? onCancel;
 
-  const _BookingCard({required this.booking, required this.busy, this.onCancel});
+  const _BookingCard({
+    required this.booking,
+    required this.busy,
+    this.onCancel,
+  });
 
   @override
   Widget build(BuildContext context) {

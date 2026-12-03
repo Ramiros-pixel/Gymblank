@@ -77,25 +77,20 @@ var Settings = (function () {
   /**
    * Mengambil OAuth access token.
    */
-  function getOAuthAccessToken() {
-    return PropertiesService.getScriptProperties()
-      .getProperty('OAUTH_ACCESS_TOKEN');
+  function oauthKey(name, ownerUserId) {
+    if (!ownerUserId) throw Error('OAUTH_OWNER_REQUIRED');
+    return 'OAUTH.' + name + '.' + ownerUserId;
   }
 
-  /**
-   * Mengatur OAuth access token.
-   */
-  function setOAuthAccessToken(token) {
-    PropertiesService.getScriptProperties()
-      .setProperty('OAUTH_ACCESS_TOKEN', token);
+  function getOAuthAccessToken(ownerUserId) {
+    return PropertiesService.getScriptProperties().getProperty(oauthKey('ACCESS_TOKEN', ownerUserId));
   }
 
   /**
    * Mengambil OAuth refresh token.
    */
-  function getOAuthRefreshToken() {
-    return PropertiesService.getScriptProperties()
-      .getProperty('OAUTH_REFRESH_TOKEN');
+  function getOAuthRefreshToken(ownerUserId) {
+    return PropertiesService.getScriptProperties().getProperty(oauthKey('REFRESH_TOKEN', ownerUserId));
   }
 
   /**
@@ -103,39 +98,37 @@ var Settings = (function () {
    * PERINGATAN: ScriptProperties bukan Secret Manager khusus.
    * Evaluasi risiko untuk produksi.
    */
-  function setOAuthRefreshToken(token) {
-    PropertiesService.getScriptProperties()
-      .setProperty('OAUTH_REFRESH_TOKEN', token);
+  function setOAuthRefreshToken(token, ownerUserId) {
+    PropertiesService.getScriptProperties().setProperty(oauthKey('REFRESH_TOKEN', ownerUserId), token);
   }
 
   /**
    * Mengatur access token, refresh token, dan expires_at sekaligus.
    */
-  function setOAuthTokens(accessToken, refreshToken, expiresAt) {
-    setOAuthAccessToken(accessToken);
-    setOAuthRefreshToken(refreshToken || '');
+  function setOAuthTokens(ownerUserId, accessToken, refreshToken, expiresAt) {
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty(oauthKey('ACCESS_TOKEN', ownerUserId), accessToken);
+    props.setProperty(oauthKey('REFRESH_TOKEN', ownerUserId), refreshToken || '');
     if (expiresAt) {
-      PropertiesService.getScriptProperties()
-        .setProperty('OAUTH_EXPIRES_AT', String(expiresAt));
+      props.setProperty(oauthKey('EXPIRES_AT', ownerUserId), String(expiresAt));
     }
   }
 
   /**
    * Menghapus semua token OAuth (disconnect).
    */
-  function clearOAuthTokens() {
+  function clearOAuthTokens(ownerUserId) {
     var props = PropertiesService.getScriptProperties();
-    props.deleteProperty('OAUTH_ACCESS_TOKEN');
-    props.deleteProperty('OAUTH_REFRESH_TOKEN');
-    props.deleteProperty('OAUTH_EXPIRES_AT');
+    props.deleteProperty(oauthKey('ACCESS_TOKEN', ownerUserId));
+    props.deleteProperty(oauthKey('REFRESH_TOKEN', ownerUserId));
+    props.deleteProperty(oauthKey('EXPIRES_AT', ownerUserId));
   }
 
   /**
    * Mengecek apakah token masih berlaku.
    */
-  function isTokenValid() {
-    var expiresAt = PropertiesService.getScriptProperties()
-      .getProperty('OAUTH_EXPIRES_AT');
+  function isTokenValid(ownerUserId) {
+    var expiresAt = PropertiesService.getScriptProperties().getProperty(oauthKey('EXPIRES_AT', ownerUserId));
     if (!expiresAt) return false;
     return Number(expiresAt) > Date.now();
   }
@@ -150,7 +143,6 @@ var Settings = (function () {
     getWebAppUrl: getWebAppUrl,
     setWebAppUrl: setWebAppUrl,
     getOAuthAccessToken: getOAuthAccessToken,
-    setOAuthAccessToken: setOAuthAccessToken,
     getOAuthRefreshToken: getOAuthRefreshToken,
     setOAuthRefreshToken: setOAuthRefreshToken,
     setOAuthTokens: setOAuthTokens,

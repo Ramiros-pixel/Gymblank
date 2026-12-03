@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gym_slot/core/network/api_client.dart';
 import 'package:gym_slot/models/user.dart';
+import 'package:gym_slot/features/authentication/data/google_auth_service.dart';
 
 /// Provider untuk manajemen auth state.
 /// Menyimpan session token dan user data.
@@ -37,7 +38,7 @@ class AuthProvider extends ChangeNotifier {
         final userJson = (data['user'] as Map<String, dynamic>?) ?? data;
         _user = User.fromJson(userJson);
         SessionTokenHolder.token = _sessionToken;
-        _saveSession(_sessionToken!);
+        _saveSession();
         return true;
       } else {
         _handleError(response);
@@ -63,11 +64,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     if (_sessionToken != null) {
       try {
-        await _apiClient.call(
-          'auth.logout',
-          {},
-          sessionToken: _sessionToken,
-        );
+        await _apiClient.call('auth.logout', {}, sessionToken: _sessionToken);
       } catch (e) {
         debugPrint('Logout error: $e');
       }
@@ -76,6 +73,11 @@ class AuthProvider extends ChangeNotifier {
     _user = null;
     SessionTokenHolder.token = null;
     _clearSession();
+    try {
+      await GoogleAuthService().signOut();
+    } catch (e) {
+      debugPrint('Google sign-out error: $e');
+    }
     notifyListeners();
   }
 
@@ -104,14 +106,12 @@ class AuthProvider extends ChangeNotifier {
     return null;
   }
 
-  void _saveSession(String token) {
-    // TODO: Implement persistent storage (SharedPreferences)
-    debugPrint('Session saved: $token');
+  void _saveSession() {
+    // Token sengaja tidak dicetak ke log perangkat.
   }
 
   void _clearSession() {
-    // TODO: Clear persistent storage
-    debugPrint('Session cleared');
+    // Session hanya hidup selama proses aplikasi.
   }
 
   void _handleError(Map<String, dynamic> response) {

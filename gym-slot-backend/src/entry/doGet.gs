@@ -8,10 +8,10 @@ function doGet(e) {
   var params = e && e.parameter ? e.parameter : {};
   var action = params.action || '';
 
-  // OAuth callback dari Google: redirect ke WEB_APP_URL dengan ?code=&state=
+  // OAuth callback dari Google; state mengikat token ke user pemilik sesi.
   if (params.code && params.state) {
     try {
-      GoogleDriveService.handleCallback(params.code);
+      GoogleIntegrationService.handleCallback({payload: {code: params.code, state: params.state}});
       return ContentService.createTextOutput(
         'Autorisasi berhasil. Anda dapat kembali ke aplikasi GymSlot.'
       ).setMimeType(ContentService.MimeType.TEXT);

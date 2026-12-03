@@ -62,9 +62,3 @@ class AuthWrapper extends StatelessWidget {
   }
 }
 
-/// Instance API client global (konfigurasi dari --dart-define).
-/// String.fromEnvironment hanya valid sebagai const constructor, jadi
-/// pembacaannya terpusat di ApiConfig (static const) — lihat api_client.dart.
-final apiClient = ApiClient(
-  ApiConfig.apiUrl.isEmpty ? 'https://example.com' : ApiConfig.apiUrl,
-);

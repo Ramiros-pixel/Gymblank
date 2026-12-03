@@ -14,7 +14,6 @@
 var GoogleDriveService = (function () {
   var SCOPES = [
     'https://www.googleapis.com/auth/drive.file',
-    'https://www.googleapis.com/auth/spreadsheets',
   ];
 
   /**
@@ -53,7 +52,8 @@ var GoogleDriveService = (function () {
    * @param {string} code - Authorization code dari Google.
    * @returns {Object} {integrationId, accessToken, refreshToken, expiresAt}
    */
-  function handleCallback(code) {
+  function handleCallback(code, ownerUserId) {
+    if (!ownerUserId) throw Error('OAUTH_OWNER_REQUIRED');
     var clientId = Settings.getGoogleClientId();
     var clientSecret = Settings.getGoogleClientSecret();
     if (!clientId || !clientSecret) {
@@ -82,13 +82,37 @@ var GoogleDriveService = (function () {
     var now = Date.now();
     var expiresAt = now + (tokenData.expires_in || 3600) * 1000;
 
-    Settings.setOAuthTokens(tokenData.access_token, tokenData.refresh_token, expiresAt);
+    Settings.setOAuthTokens(ownerUserId, tokenData.access_token, tokenData.refresh_token, expiresAt);
 
     return {
       accessToken: tokenData.access_token,
       refreshToken: tokenData.refresh_token,
       expiresAt: expiresAt,
     };
+  }
+
+  // Apps Script berjalan sebagai akun deployer, jadi spreadsheet privat milik
+  // owner perlu dibagikan hanya ke akun deployer agar repository dapat menulis.
+  function getAccessToken(ownerUserId) {
+    var accessToken = Settings.getOAuthAccessToken(ownerUserId);
+    if (accessToken && Settings.isTokenValid(ownerUserId)) return accessToken;
+    var refreshToken = Settings.getOAuthRefreshToken(ownerUserId);
+    if (!refreshToken) return null;
+    var response = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+      method: 'post', muteHttpExceptions: true,
+      contentType: 'application/x-www-form-urlencoded',
+      payload: {
+        client_id: Settings.getGoogleClientId(),
+        client_secret: Settings.getGoogleClientSecret(),
+        refresh_token: refreshToken,
+        grant_type: 'refresh_token',
+      },
+    });
+    if (response.getResponseCode() !== 200) return null;
+    var tokenData = JSON.parse(response.getContentText());
+    var expiresAt = Date.now() + (tokenData.expires_in || 3600) * 1000;
+    Settings.setOAuthTokens(ownerUserId, tokenData.access_token, refreshToken, expiresAt);
+    return tokenData.access_token;
   }
 
   /**
@@ -105,7 +129,7 @@ var GoogleDriveService = (function () {
     }
 
     // Membuat spreadsheet via Google Drive API (akses atas nama Owner)
-    var createResponse = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files', {
+    var createResponse = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?fields=id,owners(emailAddress)', {
       method: 'post',
       muteHttpExceptions: true,
       headers: { Authorization: 'Bearer ' + accessToken },
@@ -122,6 +146,27 @@ var GoogleDriveService = (function () {
 
     var fileData = JSON.parse(createResponse.getContentText());
     var spreadsheetId = fileData.id;
+
+    // Beri akses editor terbatas ke akun yang menjalankan backend Apps Script.
+    // Tanpa ini, SpreadsheetApp (yang berjalan sebagai deployer) tidak bisa
+    // membaca/menulis file privat di Drive owner.
+    var backendEmail = Session.getEffectiveUser().getEmail();
+    var driveOwnerEmail = fileData.owners && fileData.owners.length
+      ? fileData.owners[0].emailAddress : '';
+    if (!backendEmail) throw Error('BACKEND_OWNER_EMAIL_UNAVAILABLE');
+    if (backendEmail.toLowerCase() !== String(driveOwnerEmail).toLowerCase()) {
+      var permissionResponse = UrlFetchApp.fetch(
+        'https://www.googleapis.com/drive/v3/files/' + spreadsheetId + '/permissions', {
+          method: 'post', muteHttpExceptions: true,
+          headers: { Authorization: 'Bearer ' + accessToken },
+          contentType: 'application/json',
+          payload: JSON.stringify({type: 'user', role: 'writer', emailAddress: backendEmail}),
+        }
+      );
+      if (permissionResponse.getResponseCode() < 200 || permissionResponse.getResponseCode() >= 300) {
+        throw Error('GOOGLE_DRIVE_SHARE_WITH_BACKEND_FAILED');
+      }
+    }
 
     // Membuat tab dan header via Google Sheets API
     var tabs = Constants.GYM_TABS;
@@ -208,8 +253,8 @@ var GoogleDriveService = (function () {
    * Mengecek status koneksi Google Drive/Sheets.
    * @returns {Object} {connected, status, lastError}
    */
-  function getConnectionStatus() {
-    var accessToken = Settings.getOAuthAccessToken();
+  function getConnectionStatus(ownerUserId) {
+    var accessToken = getAccessToken(ownerUserId);
     if (!accessToken) {
       return { connected: false, status: 'Disconnected', lastError: 'Tidak ada token akses' };
     }
@@ -232,8 +277,8 @@ var GoogleDriveService = (function () {
   /**
    * Memutuskan koneksi Google Drive/Sheets.
    */
-  function disconnect() {
-    Settings.clearOAuthTokens();
+  function disconnect(ownerUserId) {
+    Settings.clearOAuthTokens(ownerUserId);
   }
 
   function getCallbackUrl() {
@@ -244,6 +289,7 @@ var GoogleDriveService = (function () {
   return {
     getAuthorizationUrl: getAuthorizationUrl,
     handleCallback: handleCallback,
+    getAccessToken: getAccessToken,
     createGymSpreadsheet: createGymSpreadsheet,
     getConnectionStatus: getConnectionStatus,
     disconnect: disconnect,
@@ -257,12 +303,12 @@ var GoogleDriveService = (function () {
 function doGetOAuthCallback(e) {
   var code = e && e.parameter ? e.parameter.code : null;
   var state = e && e.parameter ? e.parameter.state : null;
-  if (!code) {
-    return ContentService.createTextOutput('Autorisasi gagal: code tidak tersedia.')
+  if (!code || !state) {
+    return ContentService.createTextOutput('Autorisasi gagal: code/state tidak tersedia.')
       .setMimeType(ContentService.MimeType.TEXT);
   }
   try {
-    GoogleDriveService.handleCallback(code);
+    GoogleIntegrationService.handleCallback({payload: {code: code, state: state}});
     return ContentService.createTextOutput('Autorisasi berhasil. Anda dapat kembali ke aplikasi GymSlot.')
       .setMimeType(ContentService.MimeType.TEXT);
   } catch (err) {

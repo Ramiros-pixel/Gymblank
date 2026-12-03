@@ -5,9 +5,12 @@ penyimpanan operasional. Lihat `../TECHNICAL_DOCUMENTATION.md` untuk arsitektur 
 
 ## Status
 
-Phase 0 (Technical Feasibility). Sudah ada PoC autentikasi (auth.google) dan akses
-Control Sheet. Belum ada: gym onboarding, OAuth Drive atas nama Owner (Phase 2), dan
-semua fitur operasional.
+Backend Apps Script mengelola autentikasi, gym, jadwal, booking, check-in, dan
+penyimpanan spreadsheet per gym. OAuth Drive dibuat per user owner; spreadsheet
+tetap dimiliki owner. Saat pembuatan, file dibagikan secara privat sebagai editor
+kepada akun yang menjalankan deployment Apps Script supaya backend dapat menulis
+baris operasional. Jangan deploy di akun yang tidak dipercaya untuk mengakses data
+gym.
 
 ## Struktur
 
@@ -36,6 +39,9 @@ src/
    - `gymslot.web_app_url` = <URL Web App>
 5. Deploy sebagai Web App. Catat deployment ID dan versi.
 6. Uji health: GET `?action=health`.
+7. Untuk login owner/member, build Flutter dengan URL Web App dan Web OAuth Client
+   ID yang sama. Aktifkan Drive API dan Sheets API; OAuth redirect URI harus sama
+   persis dengan URL Web App.
 
 ## Catatan keamanan
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gym_slot/core/theme/app_colors.dart';
+import 'package:gym_slot/core/network/api_client.dart';
+import 'package:gym_slot/features/authentication/data/google_auth_service.dart';
 import 'package:gym_slot/core/theme/app_spacing.dart';
 import 'package:gym_slot/models/user.dart';
 import 'package:gym_slot/providers/auth_provider.dart';
@@ -24,9 +26,22 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
 
     try {
-      // TODO: Implement actual Google Sign-In
-      // For now, simulate login
-      await Future.delayed(const Duration(milliseconds: 800));
+      if (ApiConfig.isConfigured) {
+        final authProvider = context.read<AuthProvider>();
+        final idToken = await GoogleAuthService().signIn();
+        if (idToken == null) return;
+        final success = await authProvider.signInWithGoogle(idToken);
+        if (!success && mounted) {
+          showErrorSnack(
+            context,
+            'Login Google gagal. Periksa koneksi dan konfigurasi backend.',
+          );
+        }
+        return;
+      }
+
+      // Mode lokal untuk demo atau ketika backend belum dikonfigurasi.
+      await Future.delayed(const Duration(milliseconds: 500));
 
       // Mock login for development
       if (mounted) {
@@ -69,8 +84,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 64,
                   decoration: BoxDecoration(
                     color: AppColors.red,
-                    borderRadius:
-                        BorderRadius.circular(AppSpacing.radiusButton),
+                    borderRadius: BorderRadius.circular(
+                      AppSpacing.radiusButton,
+                    ),
                   ),
                   alignment: Alignment.center,
                   child: const Text(
@@ -116,14 +132,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: ElevatedButton(
                   onPressed: _loading ? null : _signIn,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        _loading ? AppColors.redDark : AppColors.red,
+                    backgroundColor: _loading
+                        ? AppColors.redDark
+                        : AppColors.red,
                     foregroundColor: AppColors.white,
                     disabledBackgroundColor: AppColors.redDark,
                     disabledForegroundColor: AppColors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusButton),
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusButton,
+                      ),
                     ),
                   ),
                   child: _loading
@@ -133,16 +151,24 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             valueColor: AlwaysStoppedAnimation<Color>(
-                                AppColors.white),
+                              AppColors.white,
+                            ),
                           ),
                         )
-                      : const Row(
+                      : Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.g_mobiledata, size: 26),
+                            Icon(
+                              ApiConfig.isConfigured
+                                  ? Icons.g_mobiledata
+                                  : Icons.phone_android,
+                              size: 24,
+                            ),
                             SizedBox(width: AppSpacing.xxs),
                             Text(
-                              'Masuk dengan Google',
+                              ApiConfig.isConfigured
+                                  ? 'Masuk dengan Google'
+                                  : 'Mulai tanpa akun',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,

@@ -98,8 +98,9 @@ class BookingProvider extends ChangeNotifier {
   Future<void> loadBookings(String gymId) async {
     _bookingsLoading = true;
     try {
-      final response =
-          await _apiClient.call('bookings.list', {'gym_id': gymId});
+      final response = await _apiClient.call('bookings.list', {
+        'gym_id': gymId,
+      });
       if (response['success'] == true) {
         final list = response['data']['bookings'] as List<dynamic>? ?? [];
         _bookings = list.map((e) => Booking.fromJson(e)).toList();
@@ -220,14 +221,31 @@ class BookingProvider extends ChangeNotifier {
   /// Muat daftar kehadiran (staff).
   Future<void> loadAttendance(String gymId) async {
     try {
-      final response =
-          await _apiClient.call('attendance.list', {'gym_id': gymId});
+      final response = await _apiClient.call('attendance.list', {
+        'gym_id': gymId,
+      });
       if (response['success'] == true) {
         final list = response['data']['attendance'] as List<dynamic>? ?? [];
         _attendance = list.map((e) => Attendance.fromJson(e)).toList();
       }
     } catch (e) {
       debugPrint('loadAttendance exception: $e');
+    }
+    notifyListeners();
+  }
+
+  /// Riwayat check-in milik member aktif, dibatasi di backend berdasarkan sesi.
+  Future<void> loadMyAttendance(String gymId) async {
+    try {
+      final response = await _apiClient.call('attendance.my', {
+        'gym_id': gymId,
+      });
+      if (response['success'] == true) {
+        final list = response['data']['attendance'] as List<dynamic>? ?? [];
+        _attendance = list.map((e) => Attendance.fromJson(e)).toList();
+      }
+    } catch (e) {
+      debugPrint('loadMyAttendance exception: $e');
     }
     notifyListeners();
   }
@@ -272,10 +290,10 @@ class BookingProvider extends ChangeNotifier {
   /// Muat pengaturan gym.
   Future<void> loadSettings(String gymId) async {
     try {
-      final response =
-          await _apiClient.call('settings.get', {'gym_id': gymId});
+      final response = await _apiClient.call('settings.get', {'gym_id': gymId});
       if (response['success'] == true) {
-        final raw = response['data']['settings'] as Map<dynamic, dynamic>? ?? {};
+        final raw =
+            response['data']['settings'] as Map<dynamic, dynamic>? ?? {};
         _settings = raw.map((k, v) => MapEntry(k.toString(), v.toString()));
       }
     } catch (e) {
@@ -296,7 +314,8 @@ class BookingProvider extends ChangeNotifier {
         'settings': updates,
       });
       if (response['success'] == true) {
-        final raw = response['data']['settings'] as Map<dynamic, dynamic>? ?? {};
+        final raw =
+            response['data']['settings'] as Map<dynamic, dynamic>? ?? {};
         _settings = raw.map((k, v) => MapEntry(k.toString(), v.toString()));
         notifyListeners();
         return true;

@@ -125,6 +125,8 @@ var Router = (function () {
       // Attendance
       case 'attendance.list':
         return handleAttendanceList(body, requestId);
+      case 'attendance.my':
+        return handleAttendanceMy(body, requestId);
       case 'attendance.checkin':
         return handleAttendanceCheckin(body, requestId);
 
@@ -242,7 +244,7 @@ var Router = (function () {
     if (!sessionData) {
       return Response.fail(requestId, Errors.CODES.AUTH_EXPIRED, 'Sesi berakhir. Silakan masuk lagi.');
     }
-    var result = GoogleIntegrationService.startConnect(body);
+    var result = GoogleIntegrationService.startConnect(body, sessionData.user_id);
     return Response.ok(requestId, result, 'URL autorisasi siap');
   }
 
@@ -252,7 +254,11 @@ var Router = (function () {
   }
 
   function handleIntegrationsStatus(body, requestId) {
-    var status = GoogleIntegrationService.getConnectionStatus();
+    var sessionData = Authentication.getSession(body);
+    if (!sessionData) {
+      return Response.fail(requestId, Errors.CODES.AUTH_EXPIRED, 'Sesi berakhir. Silakan masuk lagi.');
+    }
+    var status = GoogleIntegrationService.getConnectionStatus(sessionData.user_id);
     return Response.ok(requestId, status, 'Status koneksi');
   }
 
@@ -261,7 +267,8 @@ var Router = (function () {
     if (!sessionData) {
       return Response.fail(requestId, Errors.CODES.AUTH_EXPIRED, 'Sesi berakhir. Silakan masuk lagi.');
     }
-    var result = GoogleIntegrationService.createGymSpreadsheet(body);
+    var membership = Authorization.checkOwner(body);
+    var result = GoogleIntegrationService.createGymSpreadsheet(body, membership.user_id);
     Logger.audit(sessionData.user_id, 'integrations.create-spreadsheet', 'gym', body.payload.gym_id, 'create_spreadsheet');
     return Response.ok(requestId, result, 'Spreadsheet gym berhasil dibuat');
   }
@@ -271,7 +278,7 @@ var Router = (function () {
     if (!sessionData) {
       return Response.fail(requestId, Errors.CODES.AUTH_EXPIRED, 'Sesi berakhir. Silakan masuk lagi.');
     }
-    var result = GoogleIntegrationService.disconnect();
+    var result = GoogleIntegrationService.disconnect(sessionData.user_id);
     return Response.ok(requestId, result, 'Koneksi Google Drive diputus');
   }
 
@@ -462,11 +469,41 @@ var Router = (function () {
     return Response.ok(requestId, { attendance: attendance }, 'Daftar kehadiran');
   }
 
+  function handleAttendanceMy(body, requestId) {
+    var membership = Authorization.checkPermission(body, ['owner', 'admin', 'trainer', 'member']);
+    var gymId = body.payload && body.payload.gym_id;
+    var ssId = TenantResolver.resolveSpreadsheetId(membership.user_id, gymId);
+    var member = MemberService.findByUserId(ssId, membership.user_id);
+    if (!member) return Response.ok(requestId, {attendance: []}, 'Belum terdaftar sebagai anggota');
+    var all = AttendanceService.findAll(ssId);
+    var mine = [];
+    for (var i = 0; i < all.length; i++) {
+      if (String(all[i].member_id) !== String(member.member_id)) continue;
+      var booking = all[i].booking_id ? BookingService.findByBookingId(ssId, all[i].booking_id) : null;
+      var schedule = booking ? ScheduleService.findByScheduleId(ssId, booking.schedule_id) : null;
+      var facility = schedule ? FacilityService.findByFacilityId(ssId, schedule.facility_id) : null;
+      mine.push(Object.assign({}, all[i], {
+        schedule_date: schedule ? schedule.schedule_date : '',
+        start_time: schedule ? schedule.start_time : '',
+        end_time: schedule ? schedule.end_time : '',
+        facility_name: facility ? facility.facility_name : '',
+      }));
+    }
+    mine.sort(function(a, b) { return String(b.check_in_at).localeCompare(String(a.check_in_at)); });
+    return Response.ok(requestId, {attendance: mine}, 'Riwayat check-in Anda');
+  }
+
   function handleAttendanceCheckin(body, requestId) {
     var membership = Authorization.checkPermission(body, ['owner', 'admin', 'trainer', 'member']);
     var gymId = body.payload && body.payload.gym_id;
     var ssId = TenantResolver.resolveSpreadsheetId(membership.user_id, gymId);
     var data = body.payload || {};
+    if (membership.role === 'member') {
+      var ownMember = MemberService.findByUserId(ssId, membership.user_id);
+      if (!ownMember || String(ownMember.member_id) !== String(data.member_id)) {
+        return Response.fail(requestId, Errors.CODES.PERMISSION_DENIED, 'Anggota hanya dapat check-in untuk akunnya sendiri');
+      }
+    }
     var result = AttendanceService.checkIn(ssId, data, membership.user_id);
     return Response.ok(requestId, { attendance: result }, 'Check-in berhasil');
   }
