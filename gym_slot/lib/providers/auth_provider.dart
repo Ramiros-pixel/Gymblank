@@ -30,8 +30,12 @@ class AuthProvider extends ChangeNotifier {
       );
 
       if (response['success'] == true) {
-        _sessionToken = response['data']['session_token'];
-        _user = User.fromJson(response['data']['user']);
+        final data = (response['data'] as Map<String, dynamic>?) ?? {};
+        _sessionToken = data['session_token'] as String?;
+        // Backend mengembalikan field user di root data (Go) atau di
+        // data['user'] (Apps Script). Terima keduanya.
+        final userJson = (data['user'] as Map<String, dynamic>?) ?? data;
+        _user = User.fromJson(userJson);
         SessionTokenHolder.token = _sessionToken;
         _saveSession(_sessionToken!);
         return true;
@@ -87,7 +91,9 @@ class AuthProvider extends ChangeNotifier {
       );
 
       if (response['success'] == true) {
-        _user = User.fromJson(response['data']['user']);
+        final data = (response['data'] as Map<String, dynamic>?) ?? {};
+        final userJson = (data['user'] as Map<String, dynamic>?) ?? data;
+        _user = User.fromJson(userJson);
         return _user;
       }
     } catch (e) {

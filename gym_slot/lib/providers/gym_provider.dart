@@ -7,9 +7,11 @@ class GymProvider extends ChangeNotifier {
   final ApiClient _apiClient;
   List<Gym> _gyms = [];
   bool _isLoading = false;
+  String? _lastError;
 
   List<Gym> get gyms => _gyms;
   bool get isLoading => _isLoading;
+  String? get lastError => _lastError;
 
   GymProvider(this._apiClient);
 
@@ -42,8 +44,11 @@ class GymProvider extends ChangeNotifier {
     String? contactEmail,
     String? timezone,
   }) async {
+    _lastError = null;
     try {
       final response = await _apiClient.call('gyms.create', {
+        // Go memakai `name`, Apps Script memakai `gym_name`; kirim keduanya.
+        'name': gymName,
         'gym_name': gymName,
         'address': address,
         'phone': phone,
@@ -52,14 +57,28 @@ class GymProvider extends ChangeNotifier {
       });
 
       if (response['success'] == true) {
-        final gym = Gym.fromJson(response['data']['gym']);
+        final data = (response['data'] as Map<String, dynamic>?) ?? {};
+        final gymJson = (data['gym'] as Map<String, dynamic>?) ?? data;
+        final gym = Gym.fromJson(gymJson);
         _gyms.add(gym);
         notifyListeners();
         return gym;
       }
+      _setError(response);
     } catch (e) {
       debugPrint('Create gym error: $e');
+      _lastError = e.toString();
     }
+    notifyListeners();
     return null;
+  }
+
+  void _setError(Map<String, dynamic> response) {
+    final err = response['error'];
+    if (err is Map) {
+      _lastError = err['message'] as String? ?? err['code'] as String?;
+    } else {
+      _lastError = null;
+    }
   }
 }

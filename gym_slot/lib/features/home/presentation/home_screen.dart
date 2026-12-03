@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:gym_slot/core/theme/app_colors.dart';
 import 'package:gym_slot/core/theme/app_spacing.dart';
+import 'package:gym_slot/features/booking/presentation/member_home_screen.dart';
+import 'package:gym_slot/features/booking/presentation/member_schedule_screen.dart';
+import 'package:gym_slot/features/booking/presentation/my_bookings_screen.dart';
 import 'package:gym_slot/features/dashboard/presentation/dashboard_stats_screen.dart';
 import 'package:gym_slot/features/management/presentation/gym_detail_screen.dart';
 import 'package:gym_slot/models/gym.dart';
@@ -210,9 +213,9 @@ class _MemberNav extends StatelessWidget {
       gym: gym,
       tabs: tabs,
       builders: [
-        (_) => _TabPlaceholder(title: 'Beranda', gym: gym),
-        (_) => _TabPlaceholder(title: 'Jadwal', gym: gym),
-        (_) => _TabPlaceholder(title: 'Booking', gym: gym),
+        (_) => MemberHomeScreen(gym: gym),
+        (_) => MemberScheduleScreen(gym: gym),
+        (_) => MyBookingsScreen(gym: gym),
         (_) => _ProfileScreen(gym: gym, userName: userName),
       ],
     );

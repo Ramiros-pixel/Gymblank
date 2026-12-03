@@ -39,3 +39,19 @@ func randToken() string {
 func LogInfo(format string, args ...interface{}) {
 	log.Printf("[gymslot] "+format, args...)
 }
+
+// dateOnly menormalkan kolom DATE untuk kontrak JSON: driver MySQL dengan
+// parseTime=true mengembalikan time.Time (RFC3339 "…T00:00:00Z"), padahal
+// klien mengharapkan "yyyy-MM-dd".
+func dateOnly(v interface{}) string {
+	switch t := v.(type) {
+	case time.Time:
+		return t.Format("2006-01-02")
+	case string:
+		if len(t) >= 10 {
+			return t[:10]
+		}
+		return t
+	}
+	return ""
+}

@@ -30,20 +30,22 @@ class Gym {
   });
 
   factory Gym.fromJson(Map<String, dynamic> json) {
+    // Backend Go memakai kolom `name`/`status`/`database`; Apps Script
+    // memakai `gym_name`/`gym_status`/`spreadsheet_id`. Terima keduanya.
     return Gym(
-      gymId: json['gym_id'] as String,
-      gymName: json['gym_name'] as String,
+      gymId: json['gym_id'] as String? ?? '',
+      gymName: (json['gym_name'] ?? json['name'] ?? '') as String,
       address: json['address'] as String?,
       phone: json['phone'] as String?,
       contactEmail: json['contact_email'] as String?,
       timezone: json['timezone'] as String?,
-      spreadsheetId: json['spreadsheet_id'] as String?,
-      ownerUserId: json['owner_user_id'] as String,
-      gymStatus: json['gym_status'] as String?,
-      createdAt: json['created_at'] as String,
-      updatedAt: json['updated_at'] as String,
+      spreadsheetId: (json['spreadsheet_id'] ?? json['database']) as String?,
+      ownerUserId: json['owner_user_id'] as String? ?? '',
+      gymStatus: (json['gym_status'] ?? json['status']) as String?,
+      createdAt: json['created_at'] as String? ?? '',
+      updatedAt: json['updated_at'] as String? ?? '',
       role: json['role'] as String?,
-      membershipStatus: json['membership_status'] as String?,
+      membershipStatus: (json['membership_status'] ?? 'Active') as String?,
     );
   }
 

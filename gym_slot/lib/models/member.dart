@@ -38,6 +38,21 @@ class Member {
     );
   }
 
+  Member copyWith({String? membershipStatus}) {
+    return Member(
+      memberId: memberId,
+      userId: userId,
+      gymId: gymId,
+      fullName: fullName,
+      email: email,
+      phone: phone,
+      joinDate: joinDate,
+      membershipStatus: membershipStatus ?? this.membershipStatus,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'member_id': memberId,
